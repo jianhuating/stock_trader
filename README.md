@@ -16,6 +16,16 @@ Backtest and explore swing trading strategies on any Yahoo Finance stock or ETF 
   - **Watchlist Rotation + Idle-Cash ETF Parking** (rotate across all loaded tickers with optional idle-cash parking in e.g. `VOO`)
 - **Flexible Validation Splits**: Switch between **Fixed**, **Train / Val / Test**, and **Walk-Forward Rolling** splits in `config.yaml` or directly in the dashboard.
 
+## Toolchain & Architecture
+
+| Layer | Technologies & Tools | Role |
+|---|---|---|
+| **Frontend Dashboard** | Vite 6, Vanilla JS (ES Modules), HTML5/CSS3, TradingView `lightweight-charts` v4 | Dark interactive UI, candlestick & equity-curve charts, buy/sell markers, parameter sweep heatmap, and accessible sortable trade log |
+| **Local Python Backend** | Python 3.11+ (`venv`), FastAPI, Uvicorn, Pydantic v2, `pandas`, `numpy`, `pyarrow`, `PyYAML`, `yfinance` | Local API server, Parquet OHLCV caching (`data_cache/`), indicators, backtest engine, splitters, sweep, and portfolio rotation |
+| **Cloudflare Edge Runtime** | Cloudflare Workers + Static Assets (`env.ASSETS`), Wrangler v4 (`wrangler.jsonc`), zero-dependency JS (`worker/`) | Serverless edge deployment serving both `frontend/dist` and `/api/*`, Yahoo Finance v8 Chart API with `caches.default` (1h TTL), and Workers Logs + Traces |
+| **Testing** | `pytest`, `httpx`, Node.js built-in test runner (`node --test`) | Unit tests for exits, tie-breaking, splitters, enhancements, and Worker JS parity |
+| **Source Control** | Git, GitHub | Private repository (`main`) with `.gitignore` excluding local caches, virtualenvs, and build artifacts |
+
 ## Quick Start
 
 ### 1. Backend Setup (Python 3.11+)
