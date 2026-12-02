@@ -39,7 +39,27 @@ Open **`http://127.0.0.1:8000/`** in your browser.
 
 *(For frontend hot-reload during development, also run `npm --prefix frontend run dev` on port `5173`.)*
 
+## Deploy on Cloudflare Workers (All-in-One Free Tier)
+
+This repo includes a zero-dependency Cloudflare Worker (`worker/index.js` + `worker/engine.js`) and `wrangler.jsonc` that serves both the Vite dashboard (`frontend/dist`) and all `/api/*` endpoints at the edge (with Yahoo Finance responses cached in Cloudflare's edge cache).
+
+### Option 1: Auto-deploy from GitHub (Cloudflare Dashboard)
+1. Go to **Cloudflare Dashboard → Workers & Pages → Create → Import a repository** and select `stock_trader`.
+2. Set:
+   - **Build command:** `npm run build`
+   - **Deploy command:** `npx wrangler deploy`
+3. Click **Save and Deploy** — every push to `main` automatically rebuilds and redeploys.
+
+### Option 2: Deploy from your terminal
+```bash
+npm install
+npm run build
+npx wrangler login
+npm run deploy
+```
+
 ## Tests
 ```bash
-.venv/bin/pytest -v
+.venv/bin/pytest -v       # Python backend tests
+npm run test:worker       # Cloudflare Worker JS engine tests
 ```
