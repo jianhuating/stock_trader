@@ -1,0 +1,68 @@
+tickers:
+  - NVDA
+  - AAPL
+
+data:
+  history_years: 10
+  cache_dir: data_cache
+
+execution:
+  take_profit_pct: 15.0
+  stop_loss_pct: 10.0
+  max_hold_days: 30
+  cost_per_side_pct: 0.1
+  fill_mode: intraday_hl # intraday_hl (conservative SL-first on same-day conflict) | close_only
+  max_open_positions_per_stock: 1
+  enable_trailing_stop: false
+  trail_activation_pct: 10.0
+  trail_distance_pct: 6.0
+  enable_atr_exits: false
+  atr_tp_mult: 2.5
+  atr_sl_mult: 1.5
+  enable_stagnation_exit: false
+  stagnation_min_return_pct: 3.0
+  enable_bounce_confirm: false
+
+ranking:
+  metric: return_per_day_held # avg_return_pct / avg_days_held
+  min_trades: 2
+  low_confidence_threshold: 5
+
+validation:
+  # Prototype defaults — flexible to switch between fixed, train_val_test, or walk_forward
+  mode: fixed
+  fixed:
+    tune_start: "2026-01-01"
+    tune_end: "2026-08-31"
+    test_start: "2026-09-01"
+    test_end: "2026-11-15"
+  train_val_test:
+    tune_start: "2016-01-01"
+    tune_end: "2025-12-31"
+    val_start: "2026-01-01"
+    val_end: "2026-08-31"
+    test_start: "2026-09-01"
+    test_end: "2026-11-15"
+  walk_forward:
+    start: "2020-01-01"
+    end: "2026-11-15"
+    tune_months: 12
+    test_months: 3
+    step_months: 3
+
+strategies:
+  breakout:
+    defaults:
+      lookback_days: 20
+      volume_mult: 1.5
+    grid:
+      lookback_days: [10, 15, 20, 30, 40, 55]
+      volume_mult: [1.0, 1.2, 1.5, 1.8, 2.0]
+  mean_reversion:
+    defaults:
+      rsi_threshold: 35
+      dip_pct: 5.0
+      require_uptrend: true
+    grid:
+      rsi_threshold: [25, 30, 35, 40, 45]
+      dip_pct: [3.0, 5.0, 7.0, 10.0]

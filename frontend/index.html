@@ -1,0 +1,447 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Pulse15 — Stock Strategy Explorer</title>
+    <link rel="stylesheet" href="/src/styles.css" />
+  </head>
+  <body>
+    <header class="topbar">
+      <div class="brand">
+        <span class="brand-dot" aria-hidden="true"></span>
+        <h1>Pulse15</h1>
+        <span class="brand-sub">+15% Swing Strategy Explorer</span>
+      </div>
+
+      <div class="topbar-controls">
+        <div class="ticker-bar">
+          <div class="segmented" role="group" aria-label="Target stock" id="ticker-pills"></div>
+          <form id="ticker-form" class="ticker-form" autocomplete="off">
+            <input
+              type="text"
+              id="inp-ticker"
+              class="ticker-input"
+              placeholder="Add ticker (e.g. TSLA)"
+              aria-label="Enter stock ticker symbol"
+              maxlength="20"
+              spellcheck="false"
+            />
+            <button type="submit" class="btn-secondary btn-load-ticker" id="btn-load-ticker">
+              Load
+            </button>
+          </form>
+        </div>
+
+        <div class="segmented" role="group" aria-label="Entry strategy">
+          <button type="button" class="seg-btn active" data-strategy="breakout">Breakout</button>
+          <button type="button" class="seg-btn" data-strategy="mean_reversion">Mean Reversion</button>
+        </div>
+
+        <div class="segmented" role="group" aria-label="Active view period" id="period-toggle">
+          <button type="button" class="seg-btn active" data-period="tune">Tune</button>
+          <button type="button" class="seg-btn hidden" data-period="val" id="btn-period-val">Val</button>
+          <button type="button" class="seg-btn" data-period="test">Test</button>
+        </div>
+
+        <button type="button" class="btn-primary" id="btn-run-sweep">Run Sweep</button>
+      </div>
+    </header>
+
+    <div class="app-shell">
+      <aside class="sidebar" aria-label="Strategy and validation controls">
+        <section class="panel">
+          <h2 class="panel-title">Entry Signal</h2>
+          <div id="params-breakout" class="param-group">
+            <label class="field">
+              <span>N-Day High Lookback</span>
+              <input type="number" id="inp-lookback" min="5" max="200" step="1" value="20" />
+            </label>
+            <label class="field">
+              <span>Volume Multiple (× 20d avg)</span>
+              <input type="number" id="inp-vol-mult" min="0.5" max="5.0" step="0.1" value="1.5" />
+            </label>
+          </div>
+
+          <div id="params-mean-reversion" class="param-group hidden">
+            <label class="field">
+              <span>RSI(14) Threshold (&lt;)</span>
+              <input type="number" id="inp-rsi" min="10" max="60" step="1" value="35" />
+            </label>
+            <label class="field">
+              <span>Dip Below SMA20 (%)</span>
+              <input type="number" id="inp-dip-pct" min="1" max="25" step="0.5" value="5.0" />
+            </label>
+            <label class="field-check">
+              <input type="checkbox" id="inp-uptrend" checked />
+              <span>Require Close &gt; SMA200 (Uptrend)</span>
+            </label>
+          </div>
+          <button type="button" class="btn-secondary full-width" id="btn-apply-run">
+            Apply &amp; Backtest
+          </button>
+        </section>
+
+        <section class="panel">
+          <h2 class="panel-title">Exit &amp; Execution Rules</h2>
+          <div class="field-grid">
+            <label class="field">
+              <span>Take Profit (%)</span>
+              <input type="number" id="inp-tp" min="1" max="100" step="0.5" value="15" />
+            </label>
+            <label class="field">
+              <span>Stop Loss (%)</span>
+              <input type="number" id="inp-sl" min="1" max="50" step="0.5" value="10" />
+            </label>
+            <label class="field">
+              <span>Max Hold (Days)</span>
+              <input type="number" id="inp-max-days" min="1" max="250" step="1" value="30" />
+            </label>
+            <label class="field">
+              <span>Cost / Side (%)</span>
+              <input type="number" id="inp-cost" min="0" max="2" step="0.05" value="0.1" />
+            </label>
+          </div>
+          <label class="field">
+            <span>Fill Mode</span>
+            <select id="inp-fill-mode">
+              <option value="intraday_hl">Intraday High/Low (SL-first)</option>
+              <option value="close_only">Daily Close Only</option>
+            </select>
+          </label>
+        </section>
+
+        <section class="panel" aria-label="Strategy enhancements">
+          <div class="panel-header-row">
+            <h2 class="panel-title">Strategy Enhancements</h2>
+            <span class="badge-subtle" id="active-enhancements-badge">0 ON</span>
+          </div>
+
+          <div class="enh-item">
+            <label class="switch-row">
+              <input type="checkbox" id="tog-trailing" />
+              <span class="switch-track" aria-hidden="true"></span>
+              <span class="switch-label">
+                <strong>Trailing Stop</strong>
+                <small>Let winners run past fixed TP</small>
+              </span>
+            </label>
+            <div class="field-grid enh-sub hidden" id="sub-trailing">
+              <label class="field">
+                <span>Activate (+%)</span>
+                <input type="number" id="inp-trail-act" min="0" max="50" step="1" value="10" />
+              </label>
+              <label class="field">
+                <span>Trail Dist (%)</span>
+                <input type="number" id="inp-trail-dist" min="1" max="30" step="0.5" value="6" />
+              </label>
+            </div>
+          </div>
+
+          <div class="enh-item">
+            <label class="switch-row">
+              <input type="checkbox" id="tog-atr" />
+              <span class="switch-track" aria-hidden="true"></span>
+              <span class="switch-label">
+                <strong>ATR Vol-Scaled Exits</strong>
+                <small>Adapt TP/SL to asset volatility</small>
+              </span>
+            </label>
+            <div class="field-grid enh-sub hidden" id="sub-atr">
+              <label class="field">
+                <span>TP (× ATR14)</span>
+                <input type="number" id="inp-atr-tp" min="0.5" max="10" step="0.25" value="2.5" />
+              </label>
+              <label class="field">
+                <span>SL (× ATR14)</span>
+                <input type="number" id="inp-atr-sl" min="0.5" max="10" step="0.25" value="1.5" />
+              </label>
+            </div>
+          </div>
+
+          <div class="enh-item">
+            <label class="switch-row">
+              <input type="checkbox" id="tog-stagnation" />
+              <span class="switch-track" aria-hidden="true"></span>
+              <span class="switch-label">
+                <strong>Stagnation Exit</strong>
+                <small>Only exit flat trades at max days</small>
+              </span>
+            </label>
+            <div class="enh-sub hidden" id="sub-stagnation">
+              <label class="field">
+                <span>Min Return to Hold (%)</span>
+                <input type="number" id="inp-stag-min" min="-10" max="20" step="0.5" value="3.0" />
+              </label>
+            </div>
+          </div>
+
+          <div class="enh-item">
+            <label class="switch-row">
+              <input type="checkbox" id="tog-bounce" />
+              <span class="switch-track" aria-hidden="true"></span>
+              <span class="switch-label">
+                <strong>Bounce Confirmation</strong>
+                <small>Mean Rev: green bar or rising RSI</small>
+              </span>
+            </label>
+          </div>
+
+          <div class="enh-item">
+            <label class="switch-row">
+              <input type="checkbox" id="tog-rotation" />
+              <span class="switch-track" aria-hidden="true"></span>
+              <span class="switch-label">
+                <strong>Watchlist Rotation</strong>
+                <small>Rotate across all loaded tickers</small>
+              </span>
+            </label>
+            <div class="enh-sub hidden" id="sub-rotation">
+              <div class="field-grid">
+                <label class="field">
+                  <span>Max Positions</span>
+                  <input type="number" id="inp-max-pos" min="1" max="10" step="1" value="2" />
+                </label>
+                <label class="field">
+                  <span>Idle Cash ETF</span>
+                  <input type="text" id="inp-idle-etf" value="VOO" maxlength="20" />
+                </label>
+              </div>
+              <label class="field-check">
+                <input type="checkbox" id="tog-idle-park" />
+                <span>Park Idle Cash in ETF (avoid 0% drag)</span>
+              </label>
+            </div>
+          </div>
+        </section>
+
+        <section class="panel">
+          <div class="panel-header-row">
+            <h2 class="panel-title">Validation Split</h2>
+            <span class="badge-subtle" id="data-range-badge">Loading…</span>
+          </div>
+          <label class="field">
+            <span>Split Strategy</span>
+            <select id="inp-val-mode">
+              <option value="fixed">Fixed (Tune → Test)</option>
+              <option value="train_val_test">Train / Val / Test</option>
+              <option value="walk_forward">Walk-Forward Rolling</option>
+            </select>
+          </label>
+
+          <div id="split-fixed" class="split-fields">
+            <div class="field-grid">
+              <label class="field">
+                <span>Tune Start</span>
+                <input type="date" id="inp-fixed-tune-start" value="2026-01-01" />
+              </label>
+              <label class="field">
+                <span>Tune End</span>
+                <input type="date" id="inp-fixed-tune-end" value="2026-08-31" />
+              </label>
+              <label class="field">
+                <span>Test Start</span>
+                <input type="date" id="inp-fixed-test-start" value="2026-09-01" />
+              </label>
+              <label class="field">
+                <span>Test End</span>
+                <input type="date" id="inp-fixed-test-end" value="2026-11-15" />
+              </label>
+            </div>
+          </div>
+
+          <div id="split-tvt" class="split-fields hidden">
+            <div class="field-grid">
+              <label class="field">
+                <span>Tune Start</span>
+                <input type="date" id="inp-tvt-tune-start" value="2016-01-01" />
+              </label>
+              <label class="field">
+                <span>Tune End</span>
+                <input type="date" id="inp-tvt-tune-end" value="2025-12-31" />
+              </label>
+              <label class="field">
+                <span>Val Start</span>
+                <input type="date" id="inp-tvt-val-start" value="2026-01-01" />
+              </label>
+              <label class="field">
+                <span>Val End</span>
+                <input type="date" id="inp-tvt-val-end" value="2026-08-31" />
+              </label>
+              <label class="field">
+                <span>Test Start</span>
+                <input type="date" id="inp-tvt-test-start" value="2026-09-01" />
+              </label>
+              <label class="field">
+                <span>Test End</span>
+                <input type="date" id="inp-tvt-test-end" value="2026-11-15" />
+              </label>
+            </div>
+          </div>
+
+          <div id="split-wf" class="split-fields hidden">
+            <div class="field-grid">
+              <label class="field">
+                <span>Start</span>
+                <input type="date" id="inp-wf-start" value="2020-01-01" />
+              </label>
+              <label class="field">
+                <span>End</span>
+                <input type="date" id="inp-wf-end" value="2026-11-15" />
+              </label>
+              <label class="field">
+                <span>Tune (Mo)</span>
+                <input type="number" id="inp-wf-tune-mo" min="3" max="60" value="12" />
+              </label>
+              <label class="field">
+                <span>Test (Mo)</span>
+                <input type="number" id="inp-wf-test-mo" min="1" max="24" value="3" />
+              </label>
+              <label class="field">
+                <span>Step (Mo)</span>
+                <input type="number" id="inp-wf-step-mo" min="1" max="24" value="3" />
+              </label>
+            </div>
+          </div>
+
+          <div class="preset-row">
+            <button type="button" class="btn-chip" id="preset-2026">2026 Prototype</button>
+            <button type="button" class="btn-chip" id="preset-10y">10Y + 2026 Val/Test</button>
+          </div>
+        </section>
+      </aside>
+
+      <main class="main-content">
+        <div id="status-banner" class="banner hidden" role="alert"></div>
+
+        <section class="kpi-grid" aria-label="Backtest metrics">
+          <article class="kpi-card">
+            <span class="kpi-label">+15% Hit Rate</span>
+            <strong class="kpi-value" id="kpi-tp-rate">—</strong>
+            <span class="kpi-sub" id="kpi-tp-sub">0 / 0 trades</span>
+          </article>
+          <article class="kpi-card">
+            <span class="kpi-label">Avg Days Held</span>
+            <strong class="kpi-value" id="kpi-days">—</strong>
+            <span class="kpi-sub" id="kpi-days-tp">Avg to +15%: —</span>
+          </article>
+          <article class="kpi-card">
+            <span class="kpi-label">Return / Day Held</span>
+            <strong class="kpi-value" id="kpi-ret-day">—</strong>
+            <span class="kpi-sub" id="kpi-avg-ret">Avg / trade: —</span>
+          </article>
+          <article class="kpi-card">
+            <span class="kpi-label">Strategy vs Buy &amp; Hold</span>
+            <strong class="kpi-value" id="kpi-total-ret">—</strong>
+            <span class="kpi-sub" id="kpi-bh-ret">B&amp;H: —</span>
+          </article>
+          <article class="kpi-card">
+            <span class="kpi-label">Max Drawdown</span>
+            <strong class="kpi-value" id="kpi-dd">—</strong>
+            <span class="kpi-sub" id="kpi-bh-dd">B&amp;H DD: —</span>
+          </article>
+          <article class="kpi-card">
+            <span class="kpi-label">Sample Size</span>
+            <strong class="kpi-value" id="kpi-trades">—</strong>
+            <span class="kpi-sub" id="kpi-conf">Win rate: —</span>
+          </article>
+        </section>
+
+        <section class="panel chart-panel">
+          <div class="panel-header-row">
+            <div>
+              <h2 class="panel-title" id="chart-title">NVDA — Price &amp; Trade Signals</h2>
+              <p class="panel-desc" id="chart-subtitle">
+                Candlesticks with SMA20 (cyan), SMA200 (amber), and buy/sell markers. Click any trade row to inspect its +15% TP and −10% SL levels.
+              </p>
+            </div>
+            <div class="chart-legend">
+              <span class="legend-item"><i class="dot cyan"></i>SMA 20</span>
+              <span class="legend-item"><i class="dot amber"></i>SMA 200</span>
+              <span class="legend-item"><i class="dot green"></i>TP +15%</span>
+              <span class="legend-item"><i class="dot red"></i>SL −10%</span>
+            </div>
+          </div>
+          <div id="chart-container" class="chart-box"></div>
+        </section>
+
+        <div class="bottom-grid">
+          <section class="panel">
+            <div class="panel-header-row">
+              <div>
+                <h2 class="panel-title">Parameter Sweep Heatmap</h2>
+                <p class="panel-desc" id="sweep-summary">
+                  Ranked by Return / Day Held (min 2 trades). Click a cell to load its parameters.
+                </p>
+              </div>
+              <div class="sweep-badges" id="sweep-oos-strip"></div>
+            </div>
+            <div id="heatmap-container" class="heatmap-wrap"></div>
+          </section>
+
+          <section class="panel">
+            <div class="panel-header-row">
+              <h2 class="panel-title" id="trade-table-heading">Trade Log</h2>
+              <span class="badge-subtle" id="trade-count-badge">0 trades</span>
+            </div>
+            <div
+              tabindex="0"
+              role="region"
+              aria-labelledby="trade-table-caption"
+              class="table-wrapper"
+            >
+              <table id="trade-table" class="data-table">
+                <caption id="trade-table-caption" class="sr-only">
+                  Executed trades for the selected stock, strategy, and period
+                </caption>
+                <thead>
+                  <tr>
+                    <th scope="col" data-type="text">
+                      <button type="button" commandfor="trade-table" command="--sort">
+                        Entry <span class="sort-icon" aria-hidden="true"></span>
+                      </button>
+                    </th>
+                    <th scope="col" data-type="text">
+                      <button type="button" commandfor="trade-table" command="--sort">
+                        Exit <span class="sort-icon" aria-hidden="true"></span>
+                      </button>
+                    </th>
+                    <th scope="col" data-type="number">
+                      <button type="button" commandfor="trade-table" command="--sort">
+                        Entry $ <span class="sort-icon" aria-hidden="true"></span>
+                      </button>
+                    </th>
+                    <th scope="col" data-type="number">
+                      <button type="button" commandfor="trade-table" command="--sort">
+                        Exit $ <span class="sort-icon" aria-hidden="true"></span>
+                      </button>
+                    </th>
+                    <th scope="col" data-type="number">
+                      <button type="button" commandfor="trade-table" command="--sort">
+                        Days <span class="sort-icon" aria-hidden="true"></span>
+                      </button>
+                    </th>
+                    <th scope="col" data-type="number">
+                      <button type="button" commandfor="trade-table" command="--sort">
+                        Net % <span class="sort-icon" aria-hidden="true"></span>
+                      </button>
+                    </th>
+                    <th scope="col" data-type="text">
+                      <button type="button" commandfor="trade-table" command="--sort">
+                        Reason <span class="sort-icon" aria-hidden="true"></span>
+                      </button>
+                    </th>
+                  </tr>
+                </thead>
+                <tbody id="trade-tbody"></tbody>
+              </table>
+            </div>
+            <div id="table-status" role="status" class="sr-only"></div>
+          </section>
+        </div>
+      </main>
+    </div>
+
+    <script type="module" src="/src/main.js"></script>
+  </body>
+</html>
