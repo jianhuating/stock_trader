@@ -2,6 +2,8 @@
 
 Backtest and explore swing trading strategies on any Yahoo Finance stock or ETF ticker, targeting **+15% gain in minimal trading days** with an interactive dark dashboard.
 
+**Live Interactive Demo:** https://stock-trader.jhting.workers.dev
+
 ## Features
 - **Any Ticker on Demand**: Load US stocks, ETFs, or international tickers (e.g., `NVDA`, `AAPL`, `VOO`, `QQQ`, `TSLA`, `0700.HK`). Downloads ~12 years of split/dividend-adjusted daily OHLCV via `yfinance` and caches locally to `data_cache/`.
 - **Two Entry Signal Families**:
